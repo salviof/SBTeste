@@ -15,6 +15,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.persistence.Entity;
 import org.junit.AfterClass;
 import testesFW.ItfTestesSBCore;
 import testesFW.TesteJunitSBPersistencia;
@@ -47,7 +48,7 @@ public abstract class TesteIntegracaoFuncionalidadeCucumber extends TesteJunitSB
             ComoEntidadeSimples entidade;
             try {
                 entidade = (ComoEntidadeSimples) cp.get(null);
-                if (entidade != null) {
+                if (entidade != null && entidade.getClass().getAnnotation(Entity.class) != null) {
                     System.out.println("ATUALIZANDO" + entidade);
 
                     cp.set(null, SBCore.getServicoRepositorio().getEntidadeByID(new TokenAcessoDados(getEM()), MapaObjetosProjetoAtual.getClasseDoObjetoByNome(entidade.getClass().getSimpleName()), entidade.getId()));

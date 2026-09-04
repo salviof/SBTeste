@@ -9,12 +9,18 @@ import com.super_bits.modulosSB.SBCore.ConfigGeral.SBCore;
 import com.super_bits.modulosSB.SBCore.UtilGeral.UtilCRCShellBasico;
 import cucumber.api.CucumberOptions;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
+
 import org.apache.commons.io.IOUtils;
 
 /**
@@ -73,28 +79,34 @@ public class DevOpsCucumberPersistenciaMysql {
     }
 
     public static boolean carregarResultadoRequisito(Class pClasseCucumber) {
-
         String caminhoExecucao = SBCore.getCaminhoGrupoProjetoSource();
-
         String slugRequisito = getFeature(pClasseCucumber);
         if (!slugRequisito.startsWith("@")) {
             throw new UnsupportedOperationException("O nome do requisito deve ser compatível com a slug de Feature do cucumber, iniciando com arroba, sem conter espaços");
         }
 
-        InputStream is = DevOpsCucumberPersistenciaMysql.class.getClassLoader().getResourceAsStream("cucumber/devops/carregaBancoCucumber.sh");
-        try {
-            String caminhoArquivo = caminhoExecucao + "/carregaBancoCucumber.sh";
-            IOUtils.copy(is, new FileOutputStream(caminhoArquivo));
-            //  UtilCRCShellBasico.executeCommand("chmod +x " + caminhoArquivo);
-            String resposta = UtilCRCShellBasico.executeCommand(caminhoArquivo + " " + slugRequisito);
+        Path caminhoArquivo = Paths.get(caminhoExecucao, "carregaBancoCucumber.sh");
+
+        try (InputStream is = DevOpsCucumberPersistenciaMysql.class.getClassLoader()
+                .getResourceAsStream("cucumber/devops/carregaBancoCucumber.sh")) {
+
+            if (is == null) {
+                throw new IllegalStateException("Recurso cucumber/devops/carregaBancoCucumber.sh não encontrado no classpath");
+            }
+
+            Files.copy(is, caminhoArquivo, StandardCopyOption.REPLACE_EXISTING);
+
+            Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rwxr-xr-x");
+            Files.setPosixFilePermissions(caminhoArquivo, perms);
+
+            String resposta = UtilCRCShellBasico.executeCommand(true, false,
+                    caminhoArquivo.toString() + " " + slugRequisito);
             System.out.println(resposta);
-        } catch (FileNotFoundException ex) {
 
         } catch (IOException ex) {
-
+            throw new UncheckedIOException("Falha ao preparar/executar carregaBancoCucumber.sh", ex);
         }
         return true;
-
     }
 
 }
