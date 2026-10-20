@@ -18,6 +18,8 @@ import org.reflections.ReflectionUtils;
 import com.super_bits.modulosSB.SBCore.ConfigGeral.FabTipoCodigoDeEntidade;
 import static com.super_bits.modulosSB.SBCore.ConfigGeral.FabTipoCodigoDeEntidade.EXTENCAO_MODULO_ERP;
 import com.super_bits.modulosSB.SBCore.modulos.Controller.Interfaces.calculos.ComoValorLogicoAtributoObjeto;
+import com.super_bits.modulosSB.SBCore.modulos.comunicacao.FabTipoComunicacao;
+import com.super_bits.modulosSB.SBCore.modulos.comunicacao.FabTipoRespostaComunicacao;
 import testesFW.geradorDeCodigo.util.UtilSBDevelGeradorCodigoModel;
 
 /**
@@ -38,10 +40,27 @@ public class GeradorValorLogicoEntidadeImplementacao extends GeradorClassePacote
 
             switch (tipoCodigo) {
                 case EXTENCAO_MODULO_ERP:
+
                     String nomeCanonico = FabPacoteCRCProjeto.MODULO_ERP_IMPLEMENTACAO_ESTRUTURA_ENTIDADE.getPacoteCanonicoDeEntidade(pCampo.getEstruturaPai());
                     nomeCanonico = nomeCanonico + "." + FabNomeClassePadraoAtributoEntidade.CLASSE_CAMPO_ENTIDADE_VALOR_LOGICO_IMPLMENTACAO_PADRAO_ERP.getNomeClassseAtributoEntidade(pCampo);
                     Class classeERP = (Class<? extends ComoValorLogicoAtributoObjeto>) ReflectionUtils.forName(nomeCanonico);
-                    getCodigoJava().extendSuperType(classeERP);
+                    if (classeERP == null) {
+                        if (SBCore.getServicoComunicacao().aguardarRespostaComunicacao(SBCore.getServicoComunicacao().getCanalPadrao().getRegistro(),
+                                SBCore.getServicoComunicacao().gerarComunicacaoSistema_UsuarioLogado(FabTipoComunicacao.PERGUNTAR_SIM_OU_NAO,
+                                        "A implementação padrão "
+                                        + FabNomeClassePadraoAtributoEntidade.CLASSE_CAMPO_ENTIDADE_VALOR_LOGICO_IMPLMENTACAO_PADRAO_ERP.getNomeClassseAtributoEntidade(pCampo)
+                                        + " não foi encontrada, para extender, " + getCodigoJava().getName()
+                                        + "\n isso pode acontecer  porque você não importou o pacote, ou porque essa é uma entidade extendida e você deve extender na mão, ou porque a entidade ainda não foi criada no módulo"
+                                        + "vpcê quer importar o generico de valor logico e seguir adiante?"
+                                ),
+                                0, FabTipoRespostaComunicacao.PERSONALIZADA) == FabTipoRespostaComunicacao.SIM) {
+                            getCodigoJava().extendSuperType(ValorLogicoCalculoGenerico.class);
+                        } else {
+                            throw new Throwable("Implementação do módulo não foi encontrada");
+                        }
+                    } else {
+                        getCodigoJava().extendSuperType(classeERP);
+                    }
                     break;
                 case PROJETO_AUTONOMO:
                 case MODULO_ERP:

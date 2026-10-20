@@ -5,8 +5,9 @@
  */
 package testesFW;
 
+import com.super_bits.modulosSB.SBCore.ConfigGeral.ComoContextoExecCustomizavel;
 import com.super_bits.modulosSB.SBCore.ConfigGeral.ConfiguradorCoreDeProjetoJarAbstrato;
-import com.super_bits.modulosSB.SBCore.ConfigGeral.ItfConfiguracaoCoreCustomizavel;
+
 import com.super_bits.modulosSB.SBCore.modulos.comunicacao.CentralComunicacaoDesktopTransient;
 
 /**
@@ -16,7 +17,7 @@ import com.super_bits.modulosSB.SBCore.modulos.comunicacao.CentralComunicacaoDes
 public class ConfigCoreJunitPadraoDevAcoes extends ConfiguradorCoreDeProjetoJarAbstrato {
 
     @Override
-    public void defineClassesBasicas(ItfConfiguracaoCoreCustomizavel pConfiguracao) {
+    public void defineClassesBasicas(ComoContextoExecCustomizavel pConfiguracao) {
         super.defineClassesBasicas(pConfiguracao); //To change body of generated methods, choose Tools | Templates.
         pConfiguracao.setCentralComunicacao(CentralComunicacaoDesktopTransient.class);
         setIgnorarConfiguracaoAcoesDoSistema(true);
@@ -24,7 +25,7 @@ public class ConfigCoreJunitPadraoDevAcoes extends ConfiguradorCoreDeProjetoJarA
     }
 
     @Override
-    public void defineFabricasDeACao(ItfConfiguracaoCoreCustomizavel pConfig) {
+    public void defineFabricasDeACao(ComoContextoExecCustomizavel pConfig) {
         System.out.println("Nennuma Fabrica de ação foi definida neste projeto, para especificar as ações, extenda" + this.getClass().getSimpleName() + " e sobrescreva o metodo " + Thread.currentThread().getName());
     }
 

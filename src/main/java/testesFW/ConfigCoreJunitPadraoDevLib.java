@@ -5,8 +5,7 @@
  */
 package testesFW;
 
-import com.super_bits.modulosSB.SBCore.ConfigGeral.ItfConfiguracaoCoreCustomizavel;
-
+import com.super_bits.modulosSB.SBCore.ConfigGeral.ComoContextoExecCustomizavel;
 import com.super_bits.modulosSB.SBCore.modulos.comunicacao.CentralComunicacaoDesktopTransient;
 import com.super_bits.modulosSB.SBCore.modulos.comunicacao.ComunicacaoTransient;
 import com.super_bits.modulosSB.SBCore.modulos.comunicacao.ComunicacaoTransientUsrToUsr;
@@ -21,13 +20,13 @@ import com.super_bits.modulosSB.SBCore.modulos.objetos.MapaObjetosProjetoAtual;
 public class ConfigCoreJunitPadraoDevLib extends ConfigCoreJunitPadraoDevAcoes {
 
     @Override
-    public void defineClassesBasicas(ItfConfiguracaoCoreCustomizavel pConfiguracao) {
+    public void defineClassesBasicas(ComoContextoExecCustomizavel pConfiguracao) {
         super.defineClassesBasicas(pConfiguracao); //chamada super do metodo (implementação classe pai)
         pConfiguracao.setCentralComunicacao(CentralComunicacaoDesktopTransient.class);
     }
 
     @Override
-    public void defineFabricasDeACao(ItfConfiguracaoCoreCustomizavel pConfig) {
+    public void defineFabricasDeACao(ComoContextoExecCustomizavel pConfig) {
         pConfig.setCentralComunicacao(CentralComunicacaoDesktopTransient.class);
         super.defineFabricasDeACao(pConfig);
         setIgnorarConfiguracaoAcoesDoSistema(true);
