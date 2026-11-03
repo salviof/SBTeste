@@ -8,13 +8,14 @@ package testesFW.cucumber;
 import com.super_bits.modulosSB.SBCore.ConfigGeral.CarameloCode;
 import com.super_bits.modulosSB.SBCore.ConfigGeral.SBCore;
 import com.super_bits.modulosSB.SBCore.UtilGeral.UtilCRCOrdenacaoAlfabeto;
-import com.super_bits.modulosSB.SBCore.UtilGeral.UtilCRCReflexao;
 import com.super_bits.modulosSB.SBCore.UtilGeral.UtilCRCStringFiltros;
 import com.super_bits.modulosSB.SBCore.modulos.ManipulaArquivo.UtilCRCArquivoTexto;
 import com.super_bits.modulosSB.SBCore.modulos.ManipulaArquivo.UtilCRCArquivos;
+import com.super_bits.modulosSB.SBCore.modulos.Mensagens.FabMensagens;
 import com.super_bits.modulosSB.SBCore.modulos.comunicacao.FabTipoComunicacao;
 import com.super_bits.modulosSB.SBCore.modulos.comunicacao.FabTipoRespostaComunicacao;
 import com.super_bits.modulosSB.SBCore.modulos.servicosCore.ErroDetectandoTelaBloqueio;
+import cucumber.api.CucumberOptions;
 import cucumber.api.junit.Cucumber;
 import cucumber.runtime.Runtime;
 import cucumber.runtime.RuntimeGlue;
@@ -22,8 +23,10 @@ import cucumber.runtime.RuntimeOptions;
 import cucumber.runtime.io.ResourceLoader;
 import cucumber.runtime.junit.FeatureRunner;
 import gherkin.formatter.model.Step;
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +34,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.coletivojava.fw.api.tratamentoErros.FabErro;
 import org.junit.rules.TestRule;
+import org.junit.runner.notification.Failure;
 import org.junit.runner.notification.RunNotifier;
 import org.junit.runners.model.InitializationError;
 import testesFW.ItfTestesSBCore;
@@ -61,9 +65,53 @@ public class CucumberSBTestes extends Cucumber {
 
             // etapasNaoInjetadas.
         } catch (Throwable t) {
+
             throw new UnsupportedOperationException("Falha inicializando cucumber" + t.getMessage());
         }
 
+    }
+
+    private String validarArquivoFeature() {
+        if (!getChildren().isEmpty()) {
+            return null;
+        }
+        CucumberOptions opcoes = (CucumberOptions) getTestClass().getJavaClass().getAnnotation(CucumberOptions.class);
+        String features = opcoes == null ? "nao definido" : Arrays.toString(opcoes.features());
+        String tags = opcoes == null ? "nao definido" : Arrays.toString(opcoes.tags());
+        return "Nenhum arquivo .feature encontrado para o fluxo " + getTestClass().getJavaClass().getSimpleName() + "."
+                + "\n features: " + features
+                + "\n tags:     " + tags
+                + "\n Verifique se o arquivo existe em src/test/resources no caminho indicado em features"
+                + " e se contem a tag indicada em tags.";
+    }
+
+    private String validarPacoteEtapas() {
+        String tag = UtilSBCucumber.getTagFincionalidade(getRunnerAnnotations());
+        String pacoteEsperado = "org.coletivoJava.fw.projetos." + SBCore.getGrupoProjeto()
+                + ".implementacao.cucumber." + tag.toLowerCase() + ".etapas";
+
+        CucumberOptions opcoes = (CucumberOptions) getTestClass().getJavaClass().getAnnotation(CucumberOptions.class);
+        if (opcoes != null && Arrays.asList(opcoes.glue()).contains(pacoteEsperado)) {
+            return null;
+        }
+
+        String caminhoPasta = SBCore.getCaminhoDesenvolvimento() + "/src/test/java/" + pacoteEsperado.replace(".", "/");
+        File pasta = new File(caminhoPasta);
+        String situacaoPasta;
+        if (pasta.isDirectory()) {
+            situacaoPasta = "A pasta do pacote ja existe: " + caminhoPasta;
+        } else if (pasta.mkdirs()) {
+            situacaoPasta = "Pasta do pacote criada: " + caminhoPasta;
+        } else {
+            situacaoPasta = "Nao foi possivel criar a pasta do pacote: " + caminhoPasta;
+        }
+
+        String glueAtual = opcoes == null ? "nenhum @CucumberOptions encontrado" : Arrays.toString(opcoes.glue());
+        return "O glue do fluxo " + getTestClass().getJavaClass().getSimpleName() + " esta fora do padrao."
+                + "\n Atual:    " + glueAtual
+                + "\n Esperado: glue = \"" + pacoteEsperado + "\""
+                + "\n " + situacaoPasta
+                + "\n As classes de etapa sao geradas e numeradas neste pacote, ajuste o @CucumberOptions.";
     }
 
     public void numerarClasses() {
@@ -109,6 +157,19 @@ public class CucumberSBTestes extends Cucumber {
         try {
             ItfTestesSBCore teste = (ItfTestesSBCore) getTestClass().getJavaClass().newInstance();
             teste.configContextoExecucao();
+            String erroPacote = validarPacoteEtapas();
+            if (erroPacote != null) {
+                System.err.println(erroPacote);
+                CarameloCode.getServicoMensagemFireForget().enviaMensagem(FabMensagens.ERRO_FATAL.getMsgDesenvolvedor(erroPacote));
+                notifier.fireTestFailure(new Failure(getDescription(), new IllegalStateException(erroPacote)));
+                return;
+            }
+            String erroFeature = validarArquivoFeature();
+            if (erroFeature != null) {
+                System.err.println(erroFeature);
+                notifier.fireTestFailure(new Failure(getDescription(), new IllegalStateException(erroFeature)));
+                return;
+            }
             numerarClasses();
         } catch (InstantiationException ex) {
             Logger.getLogger(CucumberSBTestes.class.getName()).log(Level.SEVERE, null, ex);
@@ -140,7 +201,8 @@ public class CucumberSBTestes extends Cucumber {
 
             for (Step etapa : stepsNaoInjetadas) {
                 try {
-                    EtapaCucumber etapaCucumber = new EtapaCucumber(etapa,
+                    Step etapaOriginal = mapaEtapasDoArquivoFuncionalidadePorDescricao.getOrDefault(etapa.getName(), etapa);
+                    EtapaCucumber etapaCucumber = new EtapaCucumber(etapaOriginal,
                             tagFuncionalidadeSemArroba);
                     if (!etapasNaoEncontradas.contains(etapaCucumber)) {
                         etapasNaoEncontradas.add(etapaCucumber);
