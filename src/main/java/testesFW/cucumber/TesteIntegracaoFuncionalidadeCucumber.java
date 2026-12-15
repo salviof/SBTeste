@@ -7,6 +7,7 @@ package testesFW.cucumber;
 
 import com.super_bits.modulosSB.SBCore.ConfigGeral.SBCore;
 import com.super_bits.modulosSB.SBCore.UtilGeral.UtilCRCReflexaoStaticDeclare;
+import com.super_bits.modulosSB.SBCore.modulos.Controller.Interfaces.ItfResposta;
 import com.super_bits.modulosSB.SBCore.modulos.fonteDados.TokenAcessoDados;
 import com.super_bits.modulosSB.SBCore.modulos.objetos.MapaObjetosProjetoAtual;
 import com.super_bits.modulosSB.SBCore.modulos.objetos.entidade.basico.ComoEntidadeSimples;
@@ -66,5 +67,12 @@ public abstract class TesteIntegracaoFuncionalidadeCucumber extends TesteJunitSB
     @AfterClass
     public static void salvarResultadoFinalBanco() {
         DevOpsCucumberPersistenciaMysql.commpilarResultadoRequisito(CLASSE_FLUXO);
+    }
+
+    public static void validaRespostaPositivo(ItfResposta pREsposta) {
+        if (!pREsposta.isSucesso()) {
+            fail(pREsposta.getMensagens().get(0).getMenssagem());
+        }
+
     }
 }
