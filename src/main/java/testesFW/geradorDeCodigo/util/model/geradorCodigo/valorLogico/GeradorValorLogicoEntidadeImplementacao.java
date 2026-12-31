@@ -12,6 +12,7 @@ import com.super_bits.modulosSB.SBCore.modulos.objetos.InfoCampos.campoInstancia
 import com.super_bits.modulosSB.SBCore.modulos.objetos.MapaObjetosProjetoAtual;
 import com.super_bits.modulosSB.SBCore.modulos.objetos.calculos.ValorLogicoCalculoGenerico;
 import com.super_bits.modulosSB.SBCore.modulos.objetos.estrutura.ItfEstruturaCampoEntidade;
+import com.super_bits.modulosSB.SBCore.modulos.objetos.estrutura.ItfEstruturaDeEntidade;
 import testesFW.geradorDeCodigo.util.model.geradorCodigo.GeradorClassePacoteImplEntidade;
 import org.jboss.forge.roaster.model.source.AnnotationSource;
 import org.reflections.ReflectionUtils;
@@ -32,6 +33,61 @@ public class GeradorValorLogicoEntidadeImplementacao extends GeradorClassePacote
         return pCampo.getEstruturaPai().getNome();
     }
 
+    /**
+     * Para uma entidade que estende outra (ex.: ExecucaoIAPesquisaTypebot
+     * estende ExecucaoIA), procura, subindo a herança, a classe de valor
+     * lógico do mesmo campo na entidade pai: primeiro a extensão do projeto
+     * (ValorLogicoExt...), depois a implementação padrão do módulo.
+     *
+     * @param pCampo campo da entidade filha
+     * @return a classe a estender, ou null se nenhuma entidade pai tiver
+     */
+    public static Class getClasseValorLogicoDaEntidadePai(ItfEstruturaCampoEntidade pCampo) {
+        try {
+            Class entidade = MapaObjetosProjetoAtual.getClasseDoObjetoByNome(pCampo.getEstruturaPai().getNomeEntidade());
+            Class classePai = entidade == null ? null : entidade.getSuperclass();
+            while (classePai != null && !Object.class.equals(classePai)) {
+                Class classeValorLogico = getClasseValorLogicoDoCampo(classePai, pCampo.getNomeDeclarado());
+                if (classeValorLogico != null) {
+                    return classeValorLogico;
+                }
+                classePai = classePai.getSuperclass();
+            }
+        } catch (Throwable t) {
+            SBCore.RelatarErro(FabErro.SOLICITAR_REPARO, "Falha procurando o valor lógico da entidade pai de " + pCampo.getSlugIdentificador(), t);
+        }
+        return null;
+    }
+
+    private static Class getClasseValorLogicoDoCampo(Class pEntidadePai, String pNomeCampo) {
+        ItfEstruturaDeEntidade estruturaPai;
+        try {
+            estruturaPai = MapaObjetosProjetoAtual.getEstruturaObjeto(pEntidadePai);
+        } catch (Throwable t) {
+            return null;
+        }
+        if (estruturaPai == null || estruturaPai.getCamposComValorLogico() == null) {
+            return null;
+        }
+        for (ItfEstruturaCampoEntidade campoPai : estruturaPai.getCamposComValorLogico()) {
+            if (!pNomeCampo.equals(campoPai.getNomeDeclarado())) {
+                continue;
+            }
+            //extensão do projeto para o pai (ex.: ValorLogicoExtErpcaramExecucaoIASystemPromptMD)
+            String nomeExtensao = UtilSBDevelGeradorCodigoModel.getNomeClasseValorLogico(campoPai);
+            String pacoteExtensao = new GeradorClassePacoteImplEntidade(estruturaPai, nomeExtensao).getCodigoJava().getPackage();
+            Class classe = ReflectionUtils.forName(pacoteExtensao + "." + nomeExtensao);
+            if (classe != null) {
+                return classe;
+            }
+            //implementação padrão do módulo para o pai
+            String nomePadrao = FabPacoteCRCProjeto.MODULO_ERP_IMPLEMENTACAO_ESTRUTURA_ENTIDADE.getPacoteCanonicoDeEntidade(estruturaPai)
+                    + "." + FabNomeClassePadraoAtributoEntidade.CLASSE_CAMPO_ENTIDADE_VALOR_LOGICO_IMPLMENTACAO_PADRAO_ERP.getNomeClassseAtributoEntidade(campoPai);
+            return ReflectionUtils.forName(nomePadrao);
+        }
+        return null;
+    }
+
     public GeradorValorLogicoEntidadeImplementacao(ItfEstruturaCampoEntidade pCampo) {
         super(pCampo.getEstruturaPai(),
                 UtilSBDevelGeradorCodigoModel.getNomeClasseValorLogico(pCampo));
@@ -44,6 +100,10 @@ public class GeradorValorLogicoEntidadeImplementacao extends GeradorClassePacote
                     String nomeCanonico = FabPacoteCRCProjeto.MODULO_ERP_IMPLEMENTACAO_ESTRUTURA_ENTIDADE.getPacoteCanonicoDeEntidade(pCampo.getEstruturaPai());
                     nomeCanonico = nomeCanonico + "." + FabNomeClassePadraoAtributoEntidade.CLASSE_CAMPO_ENTIDADE_VALOR_LOGICO_IMPLMENTACAO_PADRAO_ERP.getNomeClassseAtributoEntidade(pCampo);
                     Class classeERP = (Class<? extends ComoValorLogicoAtributoObjeto>) ReflectionUtils.forName(nomeCanonico);
+                    if (classeERP == null) {
+                        //entidade criada no projeto estendendo uma entidade do módulo: estende o valor lógico do pai
+                        classeERP = getClasseValorLogicoDaEntidadePai(pCampo);
+                    }
                     if (classeERP == null) {
                         if (SBCore.getServicoComunicacao().aguardarRespostaComunicacao(SBCore.getServicoComunicacao().getCanalPadrao().getRegistro(),
                                 SBCore.getServicoComunicacao().gerarComunicacaoSistema_UsuarioLogado(FabTipoComunicacao.PERGUNTAR_SIM_OU_NAO,
