@@ -19,6 +19,7 @@ import com.super_bits.modulosSB.SBCore.modulos.servicosCore.ErroDetectandoTelaBl
 import testesFW.geradorDeCodigo.util.model.geradorCodigo.validadores.GeradorValidaDorLogicoAnotacao;
 import testesFW.geradorDeCodigo.util.model.geradorCodigo.validadores.GeradorValidadorLogicoEnum;
 import testesFW.geradorDeCodigo.util.model.geradorCodigo.validadores.GeradorValidicaoLogicaClasseImplementacao;
+import testesFW.geradorDeCodigo.util.model.geradorCodigo.GeradorClassePacoteImplEntidade;
 import testesFW.geradorDeCodigo.util.model.geradorCodigo.valorLogico.GeradorValorLogicoEntidadeImplementacao;
 import testesFW.geradorDeCodigo.util.model.geradorCodigo.valorLogico.GeradorValorLogicoEntidadeAnotacao;
 import testesFW.geradorDeCodigo.util.model.geradorCodigo.valorLogico.GeradorValorLogicoEntidadeEnum;
@@ -77,9 +78,11 @@ public class UtilSBDevelGeradorCodigoModel {
         if (!validarAmbienteModel()) {
             return;
         }
-        GeradorValorLogicoEntidadeImplementacao classeValorLogica = new GeradorValorLogicoEntidadeImplementacao(pCampo);
-        File arquivoLogicaValidacao = new File(classeValorLogica.getCaminhoLocalSalvarCodigo());
+        //confere o arquivo antes de montar a classe: a montagem pode perguntar pela implementação padrão
+        GeradorClassePacoteImplEntidade localArquivo = new GeradorClassePacoteImplEntidade(pCampo.getEstruturaPai(), getNomeClasseValorLogico(pCampo));
+        File arquivoLogicaValidacao = new File(localArquivo.getCaminhoLocalSalvarCodigo());
         if (!arquivoLogicaValidacao.exists()) {
+            GeradorValorLogicoEntidadeImplementacao classeValorLogica = new GeradorValorLogicoEntidadeImplementacao(pCampo);
             try {
                 if (SBCore.getServicoComunicacao().aguardarRespostaComunicacao(SBCore.getServicoComunicacao().getCanalPadrao().getRegistro(),
                         SBCore.getServicoComunicacao().gerarComunicacaoSistema_UsuarioLogado(FabTipoComunicacao.PERGUNTAR_SIM_OU_NAO,
